@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}User Actions Log · Secure Contacts{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+  <div>
+    <h1 class="h3 mb-1"><i class="bi bi-list-check"></i> User Actions Log</h1>
+    <div class="text-secondary small">Review administrative activity across the contact management system.</div>
+  </div>
+  <a class="btn btn-outline-primary btn-sm" href="{{ url_for('audit_export_csv', q=q, user=user_filter, action=action_filter, date=date_filter) }}"><i class="bi bi-download"></i> Export filtered CSV</a>
+</div>
+<div class="card shadow-sm mb-3">
+  <div class="card-body">
+    <form method="get" action="{{ url_for('audit_page') }}" class="row g-2 align-items-end">
+      <div class="col-lg-4"><label for="q" class="form-label small">Search activity</label><input id="q" name="q" class="form-control form-control-sm" value="{{ q }}" placeholder="User, action, entity or details"></div>
+      <div class="col-sm-6 col-lg-2"><label for="user" class="form-label small">User</label><select id="user" name="user" class="form-select form-select-sm"><option value="">All users</option>{% for name in users %}<option value="{{ name }}" {% if user_filter == name %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></div>
+      <div class="col-sm-6 col-lg-2"><label for="action" class="form-label small">Action</label><select id="action" name="action" class="form-select form-select-sm"><option value="">All actions</option>{% for name in actions %}<option value="{{ name }}" {% if action_filter == name %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></div>
+      <div class="col-sm-6 col-lg-2"><label for="date" class="form-label small">Date range</label><select id="date" name="date" class="form-select form-select-sm"><option value="">Any time</option><option value="today" {% if date_filter == 'today' %}selected{% endif %}>Today</option><option value="7days" {% if date_filter == '7days' %}selected{% endif %}>Last 7 days</option><option value="30days" {% if date_filter == '30days' %}selected{% endif %}>Last 30 days</option><option value="365days" {% if date_filter == '365days' %}selected{% endif %}>Last year</option></select></div>
+      <div class="col-sm-6 col-lg-1"><label for="per_page" class="form-label small">Rows</label><select id="per_page" name="per_page" class="form-select form-select-sm">{% for n in [10,25,50,100] %}<option value="{{ n }}" {% if per_page == n %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></div>
+      <div class="col-lg-1 d-flex gap-1"><button class="btn btn-primary btn-sm flex-grow-1" type="submit" aria-label="Search"><i class="bi bi-search"></i></button><a class="btn btn-outline-secondary btn-sm" href="{{ url_for('audit_page') }}">Clear filters</a></div>
+    </form>
+  </div>
+</div>
+<div class="card shadow-sm">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light"><tr><th>Action</th><th>Extension / Entity</th><th>Date and time</th><th>User</th><th>ID</th></tr></thead>
+      <tbody>
+      {% for x in logs %}
+      <tr>
+        <td><div class="fw-semibold">{{ x.action }}</div><div class="small text-secondary">{{ x.details or '' }}</div></td>
+        <td><span class="badge text-bg-light border">{{ x.entity_type or 'System' }}</span>{% if x.entity_id %}<span class="small text-secondary"> #{{ x.entity_id }}</span>{% endif %}</td>
+        <td class="text-nowrap">{{ x.created_at }}</td><td>{{ x.username or 'System' }}</td><td class="text-secondary">{{ x.id }}</td>
+      </tr>
+      {% else %}<tr><td colspan="5" class="text-center text-secondary py-5"><i class="bi bi-inbox fs-3 d-block mb-2"></i>No activity matches these filters.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="card-footer d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <span class="small text-secondary">Showing {{ logs|length }} of {{ total }} entries</span>
+    <nav aria-label="Audit log pages"><ul class="pagination pagination-sm mb-0">
+      <li class="page-item {% if page <= 1 %}disabled{% endif %}"><a class="page-link" href="{{ url_for('audit_page', q=q, user=user_filter, action=action_filter, date=date_filter, per_page=per_page, page=page-1) }}">Previous</a></li>
+      <li class="page-item disabled"><span class="page-link">Page {{ page }} of {{ pages }}</span></li>
+      <li class="page-item {% if page >= pages %}disabled{% endif %}"><a class="page-link" href="{{ url_for('audit_page', q=q, user=user_filter, action=action_filter, date=date_filter, per_page=per_page, page=page+1) }}">Next</a></li>
+    </ul></nav>
+  </div>
+</div>
+<div class="small text-secondary mt-2">Audit records are read-only in this interface. Access is restricted to Admin users.</div>
+{% endblock %}
