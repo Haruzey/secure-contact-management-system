@@ -633,6 +633,51 @@ def bootstrap_admin():
         c.execute("INSERT INTO users(username,password_hash,role,created_at) VALUES(?,?,?,?)",(name,generate_password_hash(password),"admin",now()))
     print("First administrator created.")
 
-if __name__=="__main__":
+
+def initialize_database_on_startup():
+    """Initialise database tables when the application starts."""
     init_db()
-    app.run(debug=os.environ.get("FLASK_DEBUG","0")=="1")
+
+    with db() as c:
+        user_count = c.execute(
+            "SELECT COUNT(*) FROM users"
+        ).fetchone()[0]
+
+        if user_count == 0:
+            username = os.environ.get(
+                "BOOTSTRAP_ADMIN_USER", "admin"
+            ).strip()
+
+            password = os.environ.get(
+                "BOOTSTRAP_ADMIN_PASSWORD", ""
+            )
+
+            if not username or len(username) > 80:
+                app.logger.error("Invalid bootstrap administrator username.")
+                return
+
+            if len(password) < 12:
+                app.logger.warning(
+                    "Database created, but administrator not created. "
+                    "Set BOOTSTRAP_ADMIN_PASSWORD to at least 12 characters."
+                )
+                return
+
+            c.execute(
+                """
+                INSERT OR IGNORE INTO users
+                (username, password_hash, role, created_at)
+                VALUES (?, ?, 'admin', ?)
+                """,
+                (username, generate_password_hash(password), now())
+            )
+
+            app.logger.info("Database initialisation completed.")
+
+
+# Automatically initialise database when Gunicorn imports app.py.
+initialize_database_on_startup()
+
+
+if __name__ == "__main__":
+    app.run(debug=os.environ.get("FLASK_DEBUG", "0") == "1")
